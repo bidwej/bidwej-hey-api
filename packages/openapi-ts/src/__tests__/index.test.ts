@@ -52,6 +52,78 @@ describe('createClient', () => {
     expect(results).toHaveLength(1);
   });
 
+  it.each(['3.0.0', '3.1.0'])(
+    'does not emit an unresolved symbol for a circular deep path $ref in OpenAPI %s',
+    async (version) => {
+      const results = await createClient({
+        dryRun: true,
+        input: {
+          components: {
+            schemas: {
+              Foo: {
+                properties: {
+                  self: {
+                    $ref: '#/components/schemas/Foo/properties/self',
+                  },
+                },
+                type: 'object',
+              },
+            },
+          },
+          info: { title: 'circular-deep-ref-test', version: '1.0.0' },
+          openapi: version,
+        },
+        logs: {
+          level: 'silent',
+        },
+        output: 'output',
+        plugins: ['@hey-api/typescript'],
+      });
+
+      expect(results).toHaveLength(1);
+      const output = results[0]!.gen
+        .render()
+        .map((file) => file.content)
+        .join('\n');
+      expect(output).not.toMatch(/unnamed_symbol_\d+/);
+      expect(output).toContain('self?: unknown;');
+    },
+  );
+
+  it('does not emit an unresolved symbol for a circular deep path $ref in OpenAPI 2.0', async () => {
+    const results = await createClient({
+      dryRun: true,
+      input: {
+        definitions: {
+          Foo: {
+            properties: {
+              self: {
+                $ref: '#/definitions/Foo/properties/self',
+              },
+            },
+            type: 'object',
+          },
+        },
+        info: { title: 'circular-deep-ref-test', version: '1.0.0' },
+        paths: {},
+        swagger: '2.0',
+      },
+      logs: {
+        level: 'silent',
+      },
+      output: 'output',
+      plugins: ['@hey-api/typescript'],
+    });
+
+    expect(results).toHaveLength(1);
+    const output = results[0]!.gen
+      .render()
+      .map((file) => file.content)
+      .join('\n');
+    expect(output).not.toMatch(/unnamed_symbol_\d+/);
+    expect(output).toContain('self?: unknown;');
+  });
+
   it('handles deep path $ref in OpenAPI 3.0.x without errors', async () => {
     const config: Config = {
       dryRun: true,

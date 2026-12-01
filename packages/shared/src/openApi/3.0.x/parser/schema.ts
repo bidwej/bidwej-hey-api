@@ -1007,7 +1007,10 @@ function parseRef({
       state.$ref = originalRef;
       return irSchema;
     }
-    // Fallback to preserving the ref if circular
+    // A circular deep ref has no registered symbol to point to. Keep generated
+    // code valid by terminating the recursive inline expansion as `unknown`.
+    // Top-level component refs remain symbolic and retain their full recursion.
+    return { type: 'unknown' };
   }
 
   const irSchema: IR.SchemaObject = {};
